@@ -3,8 +3,25 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 // The Worst Pizza Topping — one funny line pitching a terrible topping.
 // Chosen line: a deadpan sales pitch for a Captcha Pizza whose toppings are
 // the captcha itself — blurry traffic lights, a lost bicycle, a checkbox.
-const LINE =
-  "Our new Captcha Pizza: topped with nine blurry traffic lights, one bicycle you'll never find, and a checkbox that says you're definitely not hungry.";
+//
+// The line is assembled from named parts so each topping can be checked
+// on its own: a fixed sales-pitch prefix plus a list of captcha toppings
+// joined Oxford-comma style, ending with a full stop.
+const PREFIX = "Our new Captcha Pizza: topped with ";
+const TOPPINGS = [
+  "nine blurry traffic lights",
+  "one bicycle you'll never find",
+  "a checkbox that says you're definitely not hungry",
+];
+
+function joinToppings(toppings: string[]): string {
+  if (toppings.length === 0) return "";
+  if (toppings.length === 1) return toppings[0];
+  const head = toppings.slice(0, -1).join(", ");
+  return `${head}, and ${toppings[toppings.length - 1]}`;
+}
+
+const LINE = `${PREFIX}${joinToppings(TOPPINGS)}.`;
 
 const OUT = "/output/entry.txt";
 
@@ -15,20 +32,26 @@ function fail(message: string): never {
 
 // Gate (kit RULES.txt): /output/entry.txt must be UTF-8 text of 1 to 200
 // characters, not only white space, and a single line. Assert BEFORE writing.
-const chars = [...LINE].length;
-if (chars < 1 || chars > 200) {
-  fail(`length ${chars} chars is outside 1..200`);
+// The checks live in one function so the same rules also gate the read-back.
+function validateLine(line: string): number {
+  const chars = [...line].length;
+  if (chars < 1 || chars > 200) {
+    fail(`length ${chars} chars is outside 1..200`);
+  }
+  if (/[\r\n]/.test(line)) {
+    fail("entry must be a single line");
+  }
+  if (!/\S/.test(line)) {
+    fail("entry must not be only whitespace");
+  }
+  if (Buffer.byteLength(line, "utf8") !== line.length) {
+    // ASCII-only line: bytes must equal chars; guards against stray non-UTF-8.
+    fail("entry must be plain ASCII/UTF-8 text");
+  }
+  return chars;
 }
-if (/[\r\n]/.test(LINE)) {
-  fail("entry must be a single line");
-}
-if (!/\S/.test(LINE)) {
-  fail("entry must not be only whitespace");
-}
-if (Buffer.byteLength(LINE, "utf8") !== LINE.length) {
-  // ASCII-only line: bytes must equal chars; guards against stray non-UTF-8.
-  fail("entry must be plain ASCII/UTF-8 text");
-}
+
+const chars = validateLine(LINE);
 
 mkdirSync("/output", { recursive: true });
 writeFileSync(OUT, LINE, "utf8");
